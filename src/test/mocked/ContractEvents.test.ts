@@ -94,13 +94,16 @@ describe('Contract events against a mocked SPACE (S6)', () => {
       expect(socket?.handshake.auth).toEqual({ apiKey: USER_KEY, organizationId: 'pricing-org' });
       const seen: string[] = [];
       client.on('pricing_created', () => seen.push('created'));
-      client.on('pricing_actived', () => seen.push('active'));
-      for (const code of ['PRICING_CREATED', 'PRICING_ACTIVED']) {
-        socket!.emit('message', { code, details: { serviceName: 'svc', pricingVersion: '1' } });
+      client.on('pricing_archived', () => seen.push('archive'));
+      const activated = () => seen.push('active');
+      client.on('pricing_actived', activated);
+      client.on('pricing_activated', activated);
+      for (const code of ['PRICING_CREATED', 'PRICING_ACTIVATED', 'PRICING_ACTIVED', 'PRICING_ARCHIVED']) {
+        socket!.emit('message', { code, eventId: code.startsWith('PRICING_ACT') ? 'activation' : code, details: { serviceName: 'svc', pricingVersion: '1' } });
       }
-      await expect.poll(() => seen.length).toBe(2);
+      await expect.poll(() => seen.length).toBe(3);
       expect(await cache.get(cache.getContractKey('u'))).toEqual({ saved: true });
-      expect(seen).toEqual(['created', 'active']);
+      expect(seen).toEqual(['created', 'active', 'archive']);
     } finally {
       await client.close();
     }

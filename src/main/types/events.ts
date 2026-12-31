@@ -4,6 +4,7 @@
 export type PricingEventName =
   | 'pricing_created'
   | 'pricing_archived'
+  | 'pricing_activated'
   | 'pricing_actived'
   | 'service_disabled';
 

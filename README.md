@@ -2,11 +2,12 @@
 
 ## Release 0.5.0
 
-Upgrade before deploying SPACE 2.0. Both `/pricings` and `/contracts` send the configured
+Upgrade before deploying SPACE 1.12. Both `/pricings` and `/contracts` send the configured
 API key at connection time. Organization keys of any scope select their own organization.
 With a user key, set `organizationId` to an organization you can access. Revocation stops delivery.
-On SPACE 2.0 a new manual version emits `pricing_created` followed by `pricing_actived`.
-Refresh on `pricing_actived` alone to handle manual uploads, SPHERE imports and reactivations once.
+Each new version, including a SPHERE import, emits `pricing_created` before `pricing_activated`
+when activated. Refresh on activation only. The SDK accepts the deprecated `pricing_actived`
+spelling and delivers one activation for both wire messages with the same `eventId`.
 Contact changes now emit `contract_novated` even when the version hash stays the same.
 
 ## Release 0.4.0
@@ -135,7 +136,7 @@ console.log(result.eval); // true/false
 
 ### SpaceClient
 
-- `connect({ url, apiKey, organizationId? })` — Connects to the SPACE server and returns a `SpaceClient` instance. `organizationId` is only needed for member user keys (`usr_...`) and is sent with the `/contracts` events handshake.
+- `connect({ url, apiKey, organizationId? })` — Connects to the SPACE server and returns a `SpaceClient` instance. `organizationId` is only needed for member user keys (`usr_...`) and is sent with both event handshakes.
 - `SpaceClient.contracts.addContract(contract, { idempotencyKey? })` — Adds a new contract. The request carries an `Idempotency-Key`.
 - `SpaceClient.contracts.updateContractSubscription(userId, subscription, { expectedContractVersion?, keepBillingPeriod?, rejectPrivate? })` — Updates a user's subscription (novation). On a SPACE that supports them (`X-Space-Capabilities` lists `contract-version` / `keep-billing-period` / `reject-private`): with `expectedContractVersion` the change only applies if nobody changed the contract meanwhile, otherwise it throws `ContractChangedError` (HTTP 412, or earlier if the contract read before the write already shows another version) carrying the current `contractVersion`; `keepBillingPeriod: true` keeps the current billing period instead of restarting it; `rejectPrivate: true` (opt-in, sent as `?rejectPrivate=true`) makes SPACE reject private plans and add-ons (`PRIVATE_PLAN` / `PRIVATE_ADDON`) instead of accepting them, which is what SPACE does by default. If the connected SPACE does not support a requested option, the call throws `SpaceFeatureUnsupportedError` (`capability`, `written: false`) and writes nothing; if the response shows the option was not honoured anyway (no `ETag`, or the billing period restarted), it throws `SpaceFeatureUnsupportedError` with `written: true` and the stored `contract`. Without options, the request is the same as before and no check is made.
 - `SpaceClient.contracts.previewNovation(userId, subscription, { keepBillingPeriod?, rejectPrivate? })` — Dry run of a novation: returns `{ valid, errors, effective, versionChanges, usageWarnings, billingPeriod, contractVersion }` and writes nothing. `contractedServices` may be omitted to let SPACE keep the versions or apply the SPHERE policy. With `keepBillingPeriod` or `rejectPrivate`, throws `SpaceFeatureUnsupportedError` if the SPACE that answered does not advertise `keep-billing-period` or `reject-private`.
@@ -254,11 +255,11 @@ These are the events that can be listened:
 
 - `synchronized` — Emitted when the client is connected and synchronized with the SPACE server.
 - `pricing_created` — Emitted when a new pricing is added to SPACE.
-- `pricing_actived` — Emitted when a pricing's availability has changed from archived to actived.
-- `pricing_archived` — Emitted when a pricing's availability has changed from actived to archived.
+- `pricing_activated` — A version became active.
+- `pricing_archived` — Emitted when a pricing's availability has changed from active to archived.
 - `service_disabled` — Emitted when a service is disabled in SPACE.
 - `contract_created` — Emitted when a contract of your organisation is created.
-- `contract_novated` — Emitted when a contract of your organisation changes subscription (novation).
+- `contract_novated` — Emitted when a contract of your organisation changes subscription, billing period or contact.
 - `contract_deleted` — Emitted when a contract of your organisation is deleted.
 - `contract_renewed` — Emitted when a contract of your organisation renews its billing period.
 - `resync` — Emitted every time a namespace (`pricings` or `contracts`) connects, with `{ namespace, reconnect }`. See [Delivery guarantees](#delivery-guarantees).

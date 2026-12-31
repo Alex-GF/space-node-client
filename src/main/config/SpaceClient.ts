@@ -6,7 +6,6 @@ import { CacheModule } from '../api/CacheModule';
 import { PricingModule } from '../api/PricingModule';
 import { ServiceModule } from '../api/ServiceModule';
 import {
-  SpaceEvent,
   SpaceConnectionOptions,
   CacheOptions,
   ContractEventDetails,
@@ -99,6 +98,8 @@ export class SpaceClient {
    * The `eventId`s seen recently, shared by both namespaces; `null` when deduplication is off.
    */
   private eventIds: EventIdWindow | null;
+  // Alias coalescing is required even when general deduplication is disabled.
+  private readonly activationIds = new EventIdWindow();
 
   /**
    * Whether each namespace has connected before, to tell a reconnection from the first connection.
@@ -113,6 +114,7 @@ export class SpaceClient {
       'resync',
       'pricing_created',
       'pricing_archived',
+      'pricing_activated',
       'pricing_actived',
       'service_disabled',
       ...CONTRACT_EVENTS,
@@ -231,7 +233,7 @@ export class SpaceClient {
    * 
    * @param event - The name of the event to listen for. Supported events are:
    *   - `'synchronized'`: Triggered when the WebSocket connection is successfully established.
-   *   - `'pricing_created'`, `'pricing_archived'`, `'pricing_actived'`, `'service_disabled'`:
+   *   - `'pricing_created'`, `'pricing_archived'`, `'pricing_activated'`, `'service_disabled'`:
    *     Triggered when there is a change in pricing data.
    *   - `'contract_created'`, `'contract_novated'`, `'contract_deleted'`, `'contract_renewed'`:
    *     Triggered when a contract of the API key's organisation changes. Registering the first of
@@ -260,7 +262,7 @@ export class SpaceClient {
   public on(event: 'resync', callback: (info: ResyncInfo) => void): void;
   public on(event: string, callback: (data?: any, meta?: SpaceEventMeta) => void): void;
   public on(event: string, callback: (...args: any[]) => void): void {
-    const name = event.toLowerCase();
+    const name = eventName(event);
     if (this.validEvents.includes(name)) {
       this.callBackFunctions[name] = callback;
       if (isContractEvent(name)) {
@@ -272,8 +274,8 @@ export class SpaceClient {
   }
 
   public removeListener(event: string): void {
-    if (this.validEvents.includes(event.toLowerCase())) {
-      delete this.callBackFunctions[event.toLowerCase()];
+    if (this.validEvents.includes(eventName(event))) {
+      delete this.callBackFunctions[eventName(event)];
       if (!this.hasContractListeners()) {
         this.disconnectContractSocket();
       }
@@ -448,7 +450,7 @@ export class SpaceClient {
       if (!meta) {
         return;
       }
-      const event = (data.code as SpaceEvent).toLowerCase();
+      const event = eventName(data.code);
       const callback = this.callBackFunctions[event];
 
       if (callback) {
@@ -547,7 +549,8 @@ export class SpaceClient {
   private acceptEvent(data: any): SpaceEventMeta | null {
     const meta: SpaceEventMeta = { code: String(data?.code ?? '') };
     if (typeof data?.eventId === 'string' && data.eventId !== '') {
-      if (this.eventIds && !this.eventIds.accept(data.eventId)) {
+      const ids = this.eventIds ?? (eventName(meta.code) === 'pricing_activated' ? this.activationIds : null);
+      if (ids && !ids.accept(data.eventId)) {
         return null;
       }
       meta.eventId = data.eventId;
@@ -593,4 +596,9 @@ function readHeader(headers: unknown, name: string): string | undefined {
     return undefined;
   }
   return Array.isArray(value) ? value.join(',') : String(value);
+}
+
+function eventName(code: string): string {
+  const name = code.toLowerCase();
+  return name === 'pricing_actived' ? 'pricing_activated' : name;
 }

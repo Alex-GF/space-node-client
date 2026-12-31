@@ -62,6 +62,7 @@ export interface SpaceConnectionOptions {
 export type SpaceEvent =
   | "PRICING_CREATED"
   | "PRICING_ARCHIVED"
+  | "PRICING_ACTIVATED"
   | "PRICING_ACTIVED"
   | "SERVICE_DISABLED"
   | "CONTRACT_CREATED"
