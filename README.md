@@ -2,7 +2,7 @@
 
 ## Release 0.5.0
 
-Upgrade before deploying SPACE 1.12. Both `/pricings` and `/contracts` send the configured
+Upgrade before deploying SPACE 2.0. Both `/pricings` and `/contracts` send the configured
 API key at connection time. Organization keys of any scope select their own organization.
 With a user key, set `organizationId` to an organization you can access. Revocation stops delivery.
 Each new version, including a SPHERE import, emits `pricing_created` before `pricing_activated`
