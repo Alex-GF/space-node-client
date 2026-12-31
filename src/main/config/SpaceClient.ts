@@ -59,7 +59,7 @@ export class SpaceClient {
   public apiKey: string;
 
   /**
-   * The organisation sent with the `/contracts` handshake (needed for member user keys).
+   * The organisation sent with both event handshakes (needed for member user keys).
    */
   public organizationId?: string;
 
@@ -158,7 +158,7 @@ export class SpaceClient {
    * @param options.url - The base URL for the Space API.
    * @param options.apiKey - The API key for authenticating requests.
    * @param options.organizationId - (Optional) The organisation of a member user key (`usr_...`),
-   *   sent with the `/contracts` events handshake.
+   *   sent with both event handshakes.
    * @param options.timeout - (Optional) The timeout duration for HTTP requests, in milliseconds.
    * @param options.cache - (Optional) Cache configuration options.
    * @param options.eventDeduplication - (Optional) Window of the deduplication of events by
@@ -186,14 +186,14 @@ export class SpaceClient {
     }
 
     this.httpUrl = options.url.endsWith('/') ? options.url.slice(0, -1) + '/api/v1' : options.url + '/api/v1';
+    this.apiKey = options.apiKey;
+    this.organizationId = options.organizationId;
     this.socketClient = io(options.url.replace(/^http/, 'ws'), {
       path: '/events',
       autoConnect: false,
       transports: ['websocket'],
     });
-    this.pricingSocketNamespace = this.socketClient.io.socket('/pricings');
-    this.apiKey = options.apiKey;
-    this.organizationId = options.organizationId;
+    this.pricingSocketNamespace = this.socketClient.io.socket('/pricings', { auth: this.eventAuth() });
     this.timeout = options.timeout || 5000; // Default timeout to 5000ms if not provided
     const dedup = options.eventDeduplication;
     this.eventIds =
@@ -463,6 +463,12 @@ export class SpaceClient {
     });
   }
 
+  private eventAuth() {
+    return this.organizationId === undefined
+      ? { apiKey: this.apiKey }
+      : { apiKey: this.apiKey, organizationId: this.organizationId };
+  }
+
   /**
    * Opens the authenticated `/contracts` namespace (creating and wiring it on first use).
    * @private
@@ -470,10 +476,7 @@ export class SpaceClient {
   private connectContractSocket(): void {
     if (!this.contractSocketNamespace) {
       this.contractSocketNamespace = this.socketClient.io.socket('/contracts', {
-        auth:
-          this.organizationId !== undefined
-            ? { apiKey: this.apiKey, organizationId: this.organizationId }
-            : { apiKey: this.apiKey },
+        auth: this.eventAuth(),
       });
       this.configureContractSocket(this.contractSocketNamespace);
     }

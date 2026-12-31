@@ -1,5 +1,5 @@
 /**
- * Events of the `/pricings` namespace (no authentication needed).
+ * Events of the `/pricings` namespace (authenticated per organization).
  */
 export type PricingEventName =
   | 'pricing_created'

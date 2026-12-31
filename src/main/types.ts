@@ -14,7 +14,7 @@ export interface SpaceConnectionOptions {
 
   /**
    * The organisation to act in when `apiKey` is a member user key (`usr_...`). Sent with the
-   * handshake of the authenticated `/contracts` events namespace (`{ apiKey, organizationId }`),
+   * handshakes of both authenticated event namespaces (`{ apiKey, organizationId }`),
    * which SPACE requires for user keys. Not needed for organisation keys.
    */
   organizationId?: string;

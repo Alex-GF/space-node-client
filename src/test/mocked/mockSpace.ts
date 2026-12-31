@@ -54,7 +54,7 @@ export class MockSpace {
 
   async start(): Promise<void> {
     this.io = new SocketIOServer(this.server, { path: '/events', transports: ['websocket'] });
-    // SPACE always exposes the (unauthenticated) pricing events namespace.
+    // Tests can inspect the pricing handshake on the connected socket.
     this.io.of('/pricings');
     await new Promise<void>(resolve => this.server.listen(0, '127.0.0.1', () => resolve()));
   }

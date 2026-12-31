@@ -83,6 +83,29 @@ describe('Contract events against a mocked SPACE (S6)', () => {
     return client;
   }
 
+  it('authenticates pricing and dispatches each manual upload notification once', async () => {
+    const client = await connectedClient(USER_KEY, true, 'pricing-org');
+    try {
+      const cache = client.getCache();
+      await cache.set(cache.getContractKey('u'), { saved: true });
+      const socket = [...space.io.of('/pricings').sockets.values()].find(
+        s => s.handshake.auth.organizationId === 'pricing-org',
+      );
+      expect(socket?.handshake.auth).toEqual({ apiKey: USER_KEY, organizationId: 'pricing-org' });
+      const seen: string[] = [];
+      client.on('pricing_created', () => seen.push('created'));
+      client.on('pricing_actived', () => seen.push('active'));
+      for (const code of ['PRICING_CREATED', 'PRICING_ACTIVED']) {
+        socket!.emit('message', { code, details: { serviceName: 'svc', pricingVersion: '1' } });
+      }
+      await expect.poll(() => seen.length).toBe(2);
+      expect(await cache.get(cache.getContractKey('u'))).toEqual({ saved: true });
+      expect(seen).toEqual(['created', 'active']);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('Should not open the contracts namespace until a contract listener is registered', async () => {
     const client = await connectedClient();
     try {
